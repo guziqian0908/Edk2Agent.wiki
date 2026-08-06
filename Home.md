@@ -46,7 +46,7 @@
 
 ### 1.1 项目定位与开发属性
 
-- **仓库**：`edk2-opencode`（GitHub），版本 **v6.0.22**（以 `package.json` 为准；`README.md` 头部历史遗留标记为 v6.0.1、postinstall 标记为 v6.0.0，均不影响功能）。
+- **仓库**：**`Edk2Agent`**（GitHub，`guziqian0908/Edk2Agent`），npm 包名 **`edk2-opencode`**，版本 **v6.0.22**（以 `package.json` 为准；`README.md` 头部历史遗留标记为 v6.0.1、postinstall 标记为 v6.0.0，均不影响功能）。
 - **定位**：面向 EDK II / UEFI 技术问答的**自研 RAG 检索服务端**。它不包含 LLM，是一个"纯检索引擎服务"，LLM（如 Claude / opencode）作为 **MCP 客户端**调用其 `/mcp` 端点获取检索结果后组织回答。
 - **开发属性**：混合检索（向量 + 全文）、重排（交叉编码器）、置信度分级、评测框架的**逻辑全部自主开发**。底层仅依赖开源组件：
   - **ChromaDB** —— 向量数据库（持久化）。
@@ -174,9 +174,9 @@
 ### 2.2 获取代码与安装
 
 ```powershell
-# 克隆仓库
-git clone https://github.com/<guziqian0908>/Edk2Agent.git
-cd edk2-opencode
+# 克隆仓库（GitHub 仓库名 Edk2Agent）
+git clone https://github.com/guziqian0908/Edk2Agent.git
+cd Edk2Agent
 
 # 确认版本
 node -p "require('./package.json').version"   # 期望 6.0.22
