@@ -175,7 +175,7 @@
 
 ```powershell
 # 克隆仓库
-git clone https://github.com/<org>/edk2-opencode.git
+git clone https://github.com/<guziqian0908>/Edk2Agent.git
 cd edk2-opencode
 
 # 确认版本
