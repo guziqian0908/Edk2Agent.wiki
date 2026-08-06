@@ -13,12 +13,13 @@
    - [1.4 迭代演进 v6.0.5 → v6.0.22](#14-迭代演进-v605--v6022)
 2. [全流程环境搭建](#2-全流程环境搭建)
    - [2.1 系统要求](#21-系统要求)
-   - [2.2 获取代码与安装](#22-获取代码与安装)
-   - [2.3 模型本地化下载（离线加载）](#23-模型本地化下载离线加载)
-   - [2.4 初始化知识库](#24-初始化知识库)
-   - [2.5 daemon 守护进程管理](#25-daemon-守护进程管理)
-   - [2.6 环境变量汇总](#26-环境变量汇总)
-   - [2.7 目录与数据布局](#27-目录与数据布局)
+   - [2.2 前置环境依赖清单（先装基础工具）](#22-前置环境依赖清单先装基础工具)
+   - [2.3 获取代码与安装](#23-获取代码与安装)
+   - [2.4 模型本地化下载（离线加载）](#24-模型本地化下载离线加载)
+   - [2.5 初始化知识库](#25-初始化知识库)
+   - [2.6 daemon 守护进程管理](#26-daemon-守护进程管理)
+   - [2.7 环境变量汇总](#27-环境变量汇总)
+   - [2.8 目录与数据布局](#28-目录与数据布局)
 3. [知识库构建完整规范](#3-知识库构建完整规范)
    - [3.1 输入文件类型清单](#31-输入文件类型清单)
    - [3.2 数据源清单](#32-数据源清单)
@@ -165,27 +166,44 @@
 | 项目 | 要求 |
 |------|------|
 | 操作系统 | Windows / Linux / macOS（本文以 Windows PowerShell 为例） |
-| Node.js | ≥ 18 |
-| Python | ≥ 3.8（`venv` + `pip`） |
-| 磁盘 | 知识库约 2GB（14819 个分块文件）+ 模型约 4.5GB |
-| 内存 | ≥ 8GB（bge-m3 与 reranker 加载） |
-| 网络 | 首次构建知识库需联网抓取官方文档；运行期可完全离线 |
+| Node.js | ≥ 18（推荐 20+） |
+| Python | ≥ 3.8，< 3.13（推荐 3.10/3.11）；需 `venv` + `pip` |
+| Git | ≥ 2.20（克隆与版本管理必需） |
+| 磁盘 | 仓库 + 依赖 ~1GB；知识库约 2GB（14819 个分块文件）；模型约 4.5GB；合计建议预留 ≥ 10GB |
+| 内存 | ≥ 8GB（bge-m3 与 reranker 同时加载） |
+| 网络 | 首次构建知识库需联网抓取官方文档 + 下载模型；运行期可完全离线 |
 
-### 2.2 获取代码与安装
+### 2.2 前置环境依赖清单（先装基础工具）
+
+> ⚠️ **必须在执行任何 `git`/`npm`/`python` 命令前完成**。AI 若直接运行 `git clone` / `npm install` 会因工具未安装而报"命令不存在"，流程中断。先逐条安装并验证：
+
+| # | 工具 | 版本要求 | 安装方式（Windows） | 验证命令（通过标准） |
+|---|------|----------|---------------------|------------------------|
+| 1 | **Git** | ≥ 2.20 | 下载安装包：https://git-scm.com/download/win（一路 Next，含 Git Bash） | `git --version` → 输出 `git version 2.x.x` |
+| 2 | **Node.js**（含 npm） | ≥ 18，推荐 20 LTS | 下载安装包：https://nodejs.org/（LTS 版） | `node -v` → `v20.x.x`；`npm -v` → `10.x.x` |
+| 3 | **Python** | ≥ 3.8 且 < 3.13 | 下载安装包：https://www.python.org/downloads/（安装时勾选 *Add to PATH*） | `python --version` → `Python 3.10.x`；`pip --version` → `pip 23.x` |
+| 4 | **pip + venv**（Python 自带模块） | 随 Python 安装 | 无需单独安装 | `python -m venv --help` → 正常输出帮助 |
+| 5 | **huggingface_hub**（下载模型用） | 最新 | `pip install -U huggingface_hub` | `huggingface-cli --version` → 输出版本号 |
+
+**Windows 特别说明**：若 `git`/`node`/`python` 安装后终端仍提示"命令不存在"，先**关闭并重开终端**（PATH 刷新），或在 PowerShell 执行 `$env:Path = [System.Environment]::GetEnvironmentVariable('Path','Machine') + ';' + [System.Environment]::GetEnvironmentVariable('Path','User')` 刷新环境变量后再验证。
+
+### 2.3 获取代码与安装
 
 ```powershell
-# 克隆仓库（GitHub 仓库名 Edk2Agent）
+# 1) 克隆仓库（GitHub 仓库名 Edk2Agent）
 git clone https://github.com/guziqian0908/Edk2Agent.git
 cd Edk2Agent
 
-# 确认版本
+# 2) 确认版本
 node -p "require('./package.json').version"   # 期望 6.0.22
 
-# 安装 npm 依赖（postinstall 会执行脚本，校验环境）
+# 3) 安装 npm 依赖（postinstall 会执行脚本，校验环境）
 npm install
 ```
 
-### 2.3 模型本地化下载（离线加载）
+> 若 `npm install` 因网络较慢失败，可先配置镜像：`npm config set registry https://registry.npmmirror.com` 后重试。
+
+### 2.4 模型本地化下载（离线加载）
 
 > 运行期 `local_files_only=True`，因此**模型必须预先下载到本机**，路径为
 > `~/.edk2-opencode/models/`（Windows 下即 `%USERPROFILE%\.edk2-opencode\models\`）。
@@ -213,7 +231,7 @@ huggingface-cli download BAAI/bge-m3 --local-dir "$env:USERPROFILE\.edk2-opencod
 
 > **坑点提示**：`bge-m3` 的 `pytorch_model.bin` 约 2.27GB，部分网络下 `huggingface-cli` 会卡在 Xet 协议上，务必设置 `HF_HUB_DISABLE_XET=1`；若仍失败可对 `hf-mirror.com/BAAI/bge-m3/resolve/main/pytorch_model.bin` 用支持断点续传的下载器（如 aria2 / wget）手动拉取。
 
-### 2.4 初始化知识库
+### 2.5 初始化知识库
 
 **关键前提**：`init_kb.py` 默认嵌入模型是 `all-MiniLM-L6-v2`（384 维），而查询引擎默认是 `bge-m3`（1024 维）。**为保证检索质量（验收目标 92.7%），构建索引时必须显式指定 `EDK2_EMBEDDING_MODEL` 指向本地 bge-m3**，否则会出现维度不匹配（384 vs 1024）导致向量检索降级。
 
@@ -238,7 +256,7 @@ npx edk2-opencode --update
 5. 构建 ChromaDB 向量索引 + FTS5 全文索引
 ```
 
-### 2.5 daemon 守护进程管理
+### 2.6 daemon 守护进程管理
 
 ```powershell
 # 启动 daemon（后台单例看门狗，自动拉起 mcp_server.py 子进程）
@@ -260,7 +278,7 @@ npx edk2-opencode --search "PcdDebugPrintErrorLevel"
 
 **端口与进程锁机制**：daemon 绑定动态端口（`0.0.0.0:0`），实际端口写入 `~/.edk2-opencode/kb/daemon.json`；`opencode-edk2-agent.lock` 保证单实例。因此**端口冲突问题被设计性规避**（无需手工改端口），重启后端口可能变化，一律以 `daemon.json` 为准。
 
-### 2.6 环境变量汇总
+### 2.7 环境变量汇总
 
 | 变量 | 默认 | 说明 |
 |------|------|------|
@@ -271,7 +289,7 @@ npx edk2-opencode --search "PcdDebugPrintErrorLevel"
 | `EDK2_DATA_DIR` | `~/.edk2-opencode/kb/data` | 知识库数据目录（如覆盖） |
 | `local_files_only` | `True` | 模型只从本地加载（内置） |
 
-### 2.7 目录与数据布局
+### 2.8 目录与数据布局
 
 ```
 ~/.edk2-opencode/
